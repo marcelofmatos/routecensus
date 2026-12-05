@@ -130,11 +130,34 @@
   .dest.cf::before { background:#F38020; } .dest.other::before { background:var(--warn); } .dest.none::before { background:var(--bad); }
   .dest.other, .dest.none { color:var(--warn); }
 
-  details summary { cursor:pointer; color:var(--muted); white-space:nowrap; font-family:var(--sans); font-size:13px; }
-  details[open] summary { color:var(--text); margin-bottom:6px; }
-  .router { margin:0 0 8px; padding-left:10px; border-left:2px solid var(--line); }
-  .router b { font-weight:600; }
-  code { font-family:var(--cond); font-size:12.5px; color:#BFD0E4; word-break:break-all; }
+  /* routers: cartão com nome@provider, fluxo entrypoints → serviço e regra destacada */
+  .routers summary { display:inline-flex; align-items:center; gap:7px; cursor:pointer; list-style:none; white-space:nowrap;
+                     font:500 12.5px var(--sans); color:var(--muted); padding:3px 10px 3px 8px; border:1px solid var(--line); border-radius:20px; }
+  .routers summary::-webkit-details-marker { display:none; }
+  .routers summary::before { content:''; width:5px; height:5px; border:solid currentColor; border-width:0 1.5px 1.5px 0;
+                             transform:rotate(-45deg); transition:transform .15s; margin-right:1px; }
+  .routers summary:hover { color:var(--text); border-color:#3A5578; }
+  .routers[open] summary { color:var(--text); border-color:var(--link); margin-bottom:8px; }
+  .routers[open] summary::before { transform:rotate(45deg); }
+  .rt { min-width:280px; max-width:460px; margin:0 0 8px; padding:9px 11px 10px; background:var(--raise); border:1px solid var(--line);
+        border-radius:8px; font-family:var(--sans); }
+  .rt:last-child { margin-bottom:0; }
+  .rt-head { display:flex; align-items:baseline; gap:7px; flex-wrap:wrap; }
+  .rt-name { font-size:13px; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
+  .rt-tag { font:500 10.5px/1.6 var(--mono); padding:0 6px; border-radius:4px; color:var(--muted); background:var(--night); border:1px solid var(--line-soft); }
+  .rt-tag.off { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 40%, transparent); }
+  .rt-flow { display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin:7px 0 8px; font-size:12px; color:var(--muted); }
+  .rt-ep { font:500 11px/1.6 var(--mono); padding:0 6px; border-radius:4px; color:var(--link);
+           background:color-mix(in srgb, var(--link) 10%, transparent); border:1px solid color-mix(in srgb, var(--link) 28%, transparent); }
+  .rt-arrow { width:14px; height:14px; flex:none; color:var(--faint); }
+  .rt-svc { display:inline-flex; align-items:center; gap:5px; color:var(--text); font-weight:500; overflow-wrap:anywhere; }
+  .rt-svc::before { content:''; width:6px; height:6px; border-radius:2px; background:var(--ok); flex:none; }
+  .rule { display:block; font:400 12px/1.55 var(--mono); padding:6px 9px; background:var(--night); border:1px solid var(--line-soft);
+          border-radius:6px; color:#C3D3E6; overflow-wrap:anywhere; }
+  .rule .fn { color:#9CC6F2; font-weight:500; }
+  .rule .str { color:#E6C384; }
+  .rule .op { color:#C792EA; padding:0 2px; }
+  .rule .pun { color:var(--faint); }
 
   .empty { padding:48px 20px; text-align:center; color:var(--muted); }
 
@@ -192,6 +215,36 @@
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+// Regra do Traefik com realce: matchers (Host, PathPrefix…), valores entre crases/aspas, operadores e pontuação
+const RULE_TOKEN = /(`[^`]*`|"[^"]*"|'[^']*')|([A-Za-z]+)(?=\s*\()|(&&|\|\||!)|([(),;:])/g;
+function ruleHtml(rule) {
+  let out = '', last = 0;
+  for (const m of rule.matchAll(RULE_TOKEN)) {
+    out += esc(rule.slice(last, m.index));
+    const cls = m[1] ? 'str' : m[2] ? 'fn' : m[3] ? 'op' : 'pun';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(rule.slice(last));
+}
+
+// "nome@provider" -> [nome, provider]
+const splitProvider = (s) => { const i = s.lastIndexOf('@'); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : [s, '']; };
+
+const ARROW = '<svg class="rt-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function routerCard(x) {
+  const [name, prov] = splitProvider(x.name);
+  const [svc] = splitProvider(x.service);
+  const eps = (x.entryPoints || []).map((e) => `<span class="rt-ep">${esc(e)}</span>`).join('');
+  return `<div class="rt">
+    <div class="rt-head"><span class="rt-name">${esc(name)}</span>
+      ${prov ? `<span class="rt-tag" title="provider">${esc(prov)}</span>` : ''}
+      ${x.status && x.status !== 'enabled' ? `<span class="rt-tag off">${esc(x.status)}</span>` : ''}</div>
+    <div class="rt-flow">${eps}${eps ? ARROW : ''}<span class="rt-svc" title="${esc(x.service)}">${esc(svc || '—')}</span></div>
+    <code class="rule">${ruleHtml(x.rule || '')}</code>
+  </div>`;
+}
 const CERT_LABEL = { ok:'emitido', expirando:'expirando', expirado:'expirado', default:'não emitido', invalido:'inválido', erro:'erro', 'sem-cert':'sem cert' };
 const CERT_TONE = { ok:'t-ok', expirando:'t-warn' };
 const STATE_LABEL = { online:'online', 'sem-acesso':'sem acesso', offline:'offline' };
@@ -320,8 +373,8 @@ function render() {
     <td>${certCell(r.cert, r.certResolvers)}</td>
     <td>${providerBadges(r.dns.provider)}<span class="sub faint" title="${esc(r.dns.nameservers.join('\n'))}">zona ${esc(r.dns.zone || '?')}</span></td>
     <td>${destCell(r)}</td>
-    <td><details><summary>${r.routers.length} router${r.routers.length > 1 ? 's' : ''}</summary>
-      ${r.routers.map((x) => `<div class="router"><b>${esc(x.name)}</b> → ${esc(x.service)}<br><code>${esc(x.rule)}</code></div>`).join('')}
+    <td><details class="routers"><summary>${r.routers.length} router${r.routers.length > 1 ? 's' : ''}</summary>
+      ${r.routers.map(routerCard).join('')}
     </details></td>
   </tr>`).join('') : `<tr><td colspan="6" class="empty">Nenhum endereço com esses filtros. Limpe a busca ou clique de novo no filtro ativo.</td></tr>`;
 }
