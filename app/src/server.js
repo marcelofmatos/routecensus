@@ -13,7 +13,7 @@ const AUTH_LOGOUT_URL = process.env.AUTH_LOGOUT_URL || '';
 const instances = parseInstances(process.env);
 const dnsServers = (process.env.DNS_SERVERS || '1.1.1.1,8.8.8.8').split(',').map((s) => s.trim()).filter(Boolean);
 
-console.log(`instâncias: ${instances.map((i) => `${i.name}=${i.url}${i.user ? '' : ' (sem credencial)'}`).join(', ') || 'nenhuma'}`);
+console.log(`instâncias: ${instances.map((i) => `${i.name}=${i.url}${i.user ? '' : ' (sem credencial)'}${i.insecure ? ' (TLS sem verificação)' : ''}`).join(', ') || 'nenhuma'}`);
 
 let data = null;
 let running = null;

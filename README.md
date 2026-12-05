@@ -67,6 +67,9 @@ No Authelia: uma regra em `access_control` para o host do app (ex.: `policy: one
 "Logado como" e o link **Sair**. Esses headers servem só para exibição; quem autoriza é o proxy. Com a sessão expirada,
 a API responde 401 (o front pede JSON) e a página recarrega, abrindo o login.
 
+A chamada à API do Traefik verifica o certificado, a não ser na instância marcada com `TRAEFIK_<NOME>_INSECURE=true`;
+use só em rede confiável, porque a credencial Basic Auth segue sem validar quem responde.
+
 A verificação de certificado conecta com `rejectUnauthorized: false` **de propósito**: o objetivo é inspecionar
 inclusive certificados inválidos; nenhum dado é enviado nessa conexão e a validade é avaliada pelo próprio app.
 
@@ -79,6 +82,7 @@ inclusive certificados inválidos; nenhum dado é enviado nessa conexão e a val
 | `TRAEFIK_<NOME>_USER` / `TRAEFIK_<NOME>_PASSWORD` | sobrescreve por instância (ex.: `TRAEFIK_EDGE_USER`) |
 | `TRAEFIK_<NOME>_PUBLIC_URL` | opcional: endereço público da instância, exibido no card, quando a URL é interna (ver abaixo). O IP público sai do DNS dele |
 | `TRAEFIK_<NOME>_PUBLIC_IP` | opcional: IP(s) público(s) explícitos, separados por vírgula (têm precedência sobre o DNS da URL pública) |
+| `TRAEFIK_<NOME>_INSECURE` | opcional: `true` aceita certificado inválido/autoassinado **na API dessa instância** (ex.: painel `*.internal` com o `TRAEFIK DEFAULT CERT`). As demais continuam verificando o TLS |
 | `DNS_SERVERS` | resolvers para NS/A/CNAME (default `1.1.1.1,8.8.8.8`) |
 | `REFRESH_MINUTES` | revarredura automática (default 30, `0` = só manual) |
 | `CERT_WARN_DAYS` | limiar de "expirando" (default 15) |

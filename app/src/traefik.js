@@ -1,3 +1,4 @@
+import https from 'node:https';
 import { routersFromV1Providers, routersFromV2 } from './rules.js';
 
 // TRAEFIK_INSTANCES="prod=https://traefik.example.com,edge=https://traefik.edge.example.com"
@@ -5,6 +6,8 @@ import { routersFromV1Providers, routersFromV2 } from './rules.js';
 // URL interna (ex.: balancer_traefik:8080 no próprio cluster, onde o IP público não responde):
 //   TRAEFIK_<NOME>_PUBLIC_URL: endereço público exibido no card; o IP público sai do DNS dele.
 //   TRAEFIK_<NOME>_PUBLIC_IP: IP(s) público(s) explícitos (têm precedência sobre o DNS da URL pública).
+// TRAEFIK_<NOME>_INSECURE=true: aceita certificado inválido na API daquela instância (ex.: painel
+//   *.internal com o TRAEFIK DEFAULT CERT). As demais continuam verificando o TLS.
 export function parseInstances(env) {
   return (env.TRAEFIK_INSTANCES || '')
     .split(',')
@@ -22,6 +25,7 @@ export function parseInstances(env) {
         password: env[`TRAEFIK_${key}_PASSWORD`] ?? env.TRAEFIK_PASSWORD ?? '',
         publicIps: (env[`TRAEFIK_${key}_PUBLIC_IP`] || '').split(',').map((ip) => ip.trim()).filter(Boolean),
         publicUrl: (env[`TRAEFIK_${key}_PUBLIC_URL`] || '').trim().replace(/\/+$/, ''),
+        insecure: /^(true|1|yes)$/i.test((env[`TRAEFIK_${key}_INSECURE`] || '').trim()),
       };
     });
 }
@@ -29,9 +33,32 @@ export function parseInstances(env) {
 async function getJson(inst, path) {
   const headers = {};
   if (inst.user) headers.Authorization = `Basic ${Buffer.from(`${inst.user}:${inst.password}`).toString('base64')}`;
-  const res = await fetch(inst.url + path, { headers, signal: AbortSignal.timeout(15000) });
+  const res = inst.insecure
+    ? await insecureGet(inst.url + path, headers)
+    : await fetch(inst.url + path, { headers, signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw Object.assign(new Error(`${path} -> HTTP ${res.status}`), { status: res.status });
   return { body: await res.json(), headers: res.headers };
+}
+
+// GET sem verificar o certificado, com a mesma interface usada do Response do fetch
+function insecureGet(url, headers) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers, rejectUnauthorized: false, timeout: 15000 }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString();
+        resolve({
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          status: res.statusCode,
+          json: async () => JSON.parse(text),
+          headers: { get: (name) => res.headers[name.toLowerCase()] ?? null },
+        });
+      });
+    });
+    req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { name: 'TimeoutError' })));
+    req.on('error', reject);
+  });
 }
 
 async function paginate(inst, path) {

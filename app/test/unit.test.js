@@ -96,8 +96,8 @@ test('parseInstances com credencial padrão e por instância', () => {
     TRAEFIK_USER: 'admin', TRAEFIK_PASSWORD: 'p', TRAEFIK_C14_USER: 'other', TRAEFIK_C14_PASSWORD: 'q',
   });
   assert.deepEqual(list, [
-    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p', publicIps: [], publicUrl: '' },
-    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q', publicIps: [], publicUrl: '' },
+    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p', publicIps: [], publicUrl: '', insecure: false },
+    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q', publicIps: [], publicUrl: '', insecure: false },
   ]);
 });
 
