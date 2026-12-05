@@ -2,3 +2,4 @@
 node_modules/
 app/public/providers.json
 .playwright-mcp/
+app/public/fonts/

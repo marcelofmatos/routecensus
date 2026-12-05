@@ -6,90 +6,194 @@
 <title>routecensus</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
-  :root { --bg:#0f1720; --panel:#16212c; --line:#243241; --fg:#dce5ee; --muted:#8a9bb0; --ok:#2fa36b; --warn:#d9962b; --bad:#d9534f; --info:#3b82c4; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
-  h1 { font-size:18px; margin:0; font-weight:600; }
-  .muted { color:var(--muted); }
-  main { padding:16px 24px; }
-  .cards { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; min-width:150px; }
-  .card b { display:block; font-size:15px; }
-  .card.err { border-color:var(--bad); }
-  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
-  input, select, button { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; }
-  input[type=search] { min-width:260px; }
-  button { cursor:pointer; } button:hover { border-color:var(--info); }
-  table { width:100%; border-collapse:collapse; }
-  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { position:sticky; top:0; background:var(--bg); cursor:pointer; user-select:none; white-space:nowrap; color:var(--muted); font-weight:600; }
-  tr:hover td { background:#1a2633; }
-  a { color:#7fb7ec; text-decoration:none; } a:hover { text-decoration:underline; }
-  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; color:#fff; }
-  .ok { background:var(--ok); } .expirando { background:var(--warn); } .default, .invalido, .expirado, .erro, .sem-cert { background:var(--bad); }
-  .yes { color:var(--ok); } .no { color:var(--warn); }
-  small { color:var(--muted); }
-  .pb { display:inline-flex; align-items:center; gap:5px; padding:2px 9px 2px 6px; border-radius:12px; font-size:12px; font-weight:600;
-        border:1px solid rgba(255,255,255,.18); white-space:nowrap; margin:0 4px 3px 0; }
-  .pb svg { width:13px; height:13px; fill:currentColor; flex:none; }
-  .pb .ab { font-size:9px; font-weight:800; letter-spacing:.02em; min-width:13px; text-align:center; opacity:.95; }
-  .pb.unknown { background:#2b3846; color:#c9d6e3; }
-  .chips { display:flex; flex-wrap:wrap; align-items:center; gap:2px; margin-bottom:12px; }
-  .chips .pb { cursor:pointer; opacity:.85; } .chips .pb:hover { opacity:1; }
-  .chips .on .pb { opacity:1; outline:2px solid #fff; outline-offset:1px; }
-  .chips .pb b { font-weight:800; margin-left:3px; opacity:.8; }
-  details summary { cursor:pointer; color:var(--muted); }
-  code { font-size:12px; color:#c9d6e3; word-break:break-all; }
+  @font-face { font-family:'Plex'; font-weight:400; font-display:swap; src:url(fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Plex'; font-weight:500; font-display:swap; src:url(fonts/ibm-plex-sans-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Plex'; font-weight:600; font-display:swap; src:url(fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Plex Condensed'; font-weight:400; font-display:swap; src:url(fonts/ibm-plex-sans-condensed-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Plex Condensed'; font-weight:500; font-display:swap; src:url(fonts/ibm-plex-sans-condensed-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Plex Condensed'; font-weight:600; font-display:swap; src:url(fonts/ibm-plex-sans-condensed-latin-600-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Plex Mono'; font-weight:400; font-display:swap; src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Plex Mono'; font-weight:500; font-display:swap; src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); }
+
+  :root {
+    --night:#0D1826; --surface:#132235; --raise:#182A41; --line:#22364F; --line-soft:#1B2D44;
+    --text:#E2EAF4; --muted:#8DA2BD; --faint:#5F7591; --link:#9CC6F2;
+    --ok:#3DBA84; --warn:#E7A93A; --bad:#E5604D;
+    --sans:'Plex', system-ui, sans-serif; --cond:'Plex Condensed', 'Plex', system-ui, sans-serif;
+    --mono:'Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--night); color:var(--text); font:14px/1.45 var(--sans); font-variant-numeric:tabular-nums; }
+  a { color:var(--link); text-decoration:none; } a:hover { text-decoration:underline; }
+  :focus-visible { outline:2px solid var(--link); outline-offset:2px; border-radius:4px; }
+  button, input, select { font:inherit; color:inherit; }
+
+  /* topo */
+  .top { display:flex; align-items:center; gap:14px; padding:14px 28px; border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:10px; font-size:19px; font-weight:600; letter-spacing:-.01em; }
+  .brand img { width:26px; height:26px; }
+  .scan { margin-left:auto; display:flex; align-items:center; gap:14px; color:var(--muted); font-size:13px; }
+  .scan .ver { color:var(--faint); }
+  .btn { background:var(--raise); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; font-weight:500; }
+  .btn:hover { border-color:var(--link); }
+  .btn:disabled { opacity:.6; cursor:progress; }
+
+  main { padding:20px 28px 40px; max-width:1680px; }
+
+  /* troncos (instâncias) */
+  .trunks { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:10px; margin-bottom:18px; }
+  .trunk { text-align:left; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px 12px 16px;
+           cursor:pointer; position:relative; overflow:hidden; }
+  .trunk::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--ok); }
+  .trunk.sem-acesso::before { background:var(--warn); } .trunk.offline::before { background:var(--bad); }
+  .trunk:hover { border-color:#2E4767; }
+  .trunk.on { border-color:var(--link); box-shadow:0 0 0 1px var(--link) inset; }
+  .trunk-head { display:flex; align-items:baseline; gap:10px; }
+  .trunk-name { font-size:18px; font-weight:600; }
+  .signal { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500; color:var(--ok); }
+  .signal::before { content:''; width:8px; height:8px; border-radius:50%; background:currentColor; box-shadow:0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
+  .sem-acesso .signal { color:var(--warn); } .offline .signal { color:var(--bad); }
+  .trunk-ver { margin-left:auto; font-size:12px; color:var(--muted); }
+  .trunk-host { display:block; margin:2px 0 8px; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .trunk-stats { display:flex; gap:16px; font-size:12px; color:var(--muted); }
+  .trunk-stats b { color:var(--text); font-weight:600; font-size:15px; margin-right:3px; }
+  .trunk-err { font-size:12px; color:var(--muted); line-height:1.4; }
+  .trunk-err strong { color:var(--warn); font-weight:500; display:block; }
+  .offline .trunk-err strong { color:var(--bad); }
+  .trunk-ip { margin-top:8px; display:flex; flex-wrap:wrap; gap:4px; }
+  /* IP: sempre mono, num bloco de mesma aparência em toda a tela */
+  .ips { display:inline-flex; flex-wrap:wrap; gap:4px; vertical-align:middle; }
+  .ip { font:400 12px/1.5 var(--mono); letter-spacing:-.01em; color:#C3D3E6; background:var(--night); border:1px solid var(--line-soft);
+        border-radius:4px; padding:0 6px; white-space:nowrap; }
+  .ip.none { font-family:var(--sans); color:var(--faint); border-style:dashed; }
+
+  /* faixa de resumo: cada segmento aplica um filtro existente */
+  .summary { display:flex; flex-wrap:wrap; gap:8px 28px; padding:12px 0 14px; border-top:1px solid var(--line-soft); border-bottom:1px solid var(--line-soft); margin-bottom:14px; }
+  .group { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+  .group-name { color:var(--faint); font-size:12px; margin-right:4px; }
+  .seg { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:20px; border:1px solid var(--line); background:transparent;
+         cursor:pointer; font-size:12.5px; color:var(--text); }
+  .seg:hover { border-color:#3A5578; }
+  .seg.on { background:var(--raise); border-color:var(--link); }
+  .seg i { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+  .seg b { font-weight:600; color:var(--muted); }
+  .t-ok i { background:var(--ok); } .t-warn i { background:var(--warn); } .t-bad i { background:var(--bad); }
+
+  /* badges de provedor: tingidos na cor da marca */
+  .pb { display:inline-flex; align-items:center; gap:6px; padding:2px 9px 2px 6px; border-radius:6px; font-size:12.5px; font-weight:500;
+        white-space:nowrap; border:1px solid var(--line); background:var(--raise); color:var(--text); cursor:inherit; }
+  .pb svg { width:13px; height:13px; flex:none; }
+  .pb .ab { font-size:9.5px; font-weight:600; min-width:16px; text-align:center; padding:1px 3px; border-radius:3px; }
+  .pb b { font-weight:600; color:var(--muted); margin-left:2px; }
+  .chips .pb { cursor:pointer; }
+  .chips .on .pb { border-color:var(--link); background:var(--surface); box-shadow:0 0 0 1px var(--link) inset; }
+
+  /* filtros */
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .filters input, .filters select { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-size:13.5px; }
+  .filters input { min-width:280px; flex:0 1 340px; }
+  .count { color:var(--muted); font-size:13px; margin-left:auto; }
+
+  /* tabela */
+  .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
+  table { width:100%; border-collapse:collapse; font-family:var(--cond); font-size:14px; }
+  th { position:sticky; top:0; z-index:1; background:var(--raise); text-align:left; font:500 12.5px var(--sans); color:var(--muted);
+       padding:9px 14px; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; white-space:nowrap; }
+  th:hover { color:var(--text); }
+  th[aria-sort]::after { content:'▲'; font-size:9px; margin-left:6px; color:var(--link); }
+  th[aria-sort=descending]::after { content:'▼'; }
+  td { padding:10px 14px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
+  tbody tr:last-child td { border-bottom:0; }
+  tbody tr:hover td { background:#16273C; }
+  .inst { color:var(--muted); font-weight:500; }
+  .host { font-size:14.5px; font-weight:500; }
+  .sub { display:block; margin-top:3px; font-size:12.5px; color:var(--muted); }
+  .sub.faint { color:var(--faint); }
+
+  /* certificado: ok é discreto (ponto + régua); só problema ganha badge cheio */
+  .cert-ok { display:flex; align-items:center; gap:8px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--ok); flex:none; }
+  .days { font-weight:500; }
+  .meter { width:84px; height:4px; border-radius:2px; background:var(--line); overflow:hidden; flex:none; }
+  .meter span { display:block; height:100%; background:var(--ok); border-radius:2px; }
+  .flag { display:inline-block; padding:1px 8px; border-radius:4px; font:600 12px var(--sans); color:#fff; background:var(--bad); }
+  .flag.expirando { background:var(--warn); color:#1d1405; }
+  .cert-warn .meter span { background:var(--warn); }
+
+  .dest { display:inline-flex; align-items:center; gap:6px; }
+  .dest::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--ok); }
+  .dest.cf::before { background:#F38020; } .dest.other::before { background:var(--warn); } .dest.none::before { background:var(--bad); }
+  .dest.other, .dest.none { color:var(--warn); }
+
+  details summary { cursor:pointer; color:var(--muted); white-space:nowrap; font-family:var(--sans); font-size:13px; }
+  details[open] summary { color:var(--text); margin-bottom:6px; }
+  .router { margin:0 0 8px; padding-left:10px; border-left:2px solid var(--line); }
+  .router b { font-weight:600; }
+  code { font-family:var(--cond); font-size:12.5px; color:#BFD0E4; word-break:break-all; }
+
+  .empty { padding:48px 20px; text-align:center; color:var(--muted); }
+
+  @media (max-width:720px) {
+    .top, main { padding-left:14px; padding-right:14px; }
+    .top { flex-wrap:wrap; }
+    .scan { margin-left:0; width:100%; justify-content:space-between; }
+    .scan .ver { display:none; }
+    .filters input { min-width:0; flex:1 1 100%; }
+    .count { margin-left:0; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>routecensus</h1>
-  <span class="muted" id="status">carregando…</span>
-  <span style="flex:1"></span>
-  <button id="refresh">Atualizar agora</button>
+<header class="top">
+  <div class="brand"><img src="favicon.svg" alt="">routecensus</div>
+  <div class="scan">
+    <span id="status">carregando…</span>
+    <span class="ver" id="ver"></span>
+    <button class="btn" id="refresh">Atualizar agora</button>
+  </div>
 </header>
 <main>
-  <div class="cards" id="cards"></div>
-  <div class="chips" id="provChips"></div>
+  <section class="trunks" id="cards" aria-label="Instâncias Traefik"></section>
+  <section class="summary" id="summary" aria-label="Resumo"></section>
   <div class="filters">
-    <input type="search" id="q" placeholder="Filtrar por endereço, router, regra…">
-    <select id="fInst"><option value="">Todas as instâncias</option></select>
-    <select id="fCert"><option value="">Qualquer certificado</option></select>
-    <select id="fProv"><option value="">Qualquer provedor DNS</option></select>
-    <select id="fPoint">
-      <option value="">DNS: qualquer</option>
+    <input type="search" id="q" placeholder="Buscar endereço, router ou regra" aria-label="Buscar">
+    <select id="fInst" aria-label="Instância"><option value="">Todas as instâncias</option></select>
+    <select id="fCert" aria-label="Certificado"><option value="">Qualquer certificado</option></select>
+    <select id="fProv" aria-label="Provedor DNS"><option value="">Qualquer provedor DNS</option></select>
+    <select id="fPoint" aria-label="Destino do DNS">
+      <option value="">Qualquer destino do DNS</option>
       <option value="1">DNS aponta para a instância</option>
       <option value="cf">DNS via proxy Cloudflare</option>
       <option value="0">DNS aponta para outro lugar</option>
     </select>
-    <span class="muted" id="count"></span>
+    <span class="count" id="count"></span>
   </div>
-  <table>
-    <thead><tr>
-      <th data-k="instance">Instância</th>
-      <th data-k="host">Endereço</th>
-      <th data-k="cert">Certificado</th>
-      <th data-k="provider">Provedor DNS</th>
-      <th data-k="point">Resolve para</th>
-      <th data-k="routers">Routers</th>
-    </tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th data-k="instance">Instância</th>
+        <th data-k="host">Endereço</th>
+        <th data-k="cert">Certificado</th>
+        <th data-k="provider">Provedor DNS</th>
+        <th data-k="point">Resolve para</th>
+        <th data-k="routers">Routers</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const CERT_LABEL = { ok:'emitido', expirando:'expirando', expirado:'expirado', default:'não emitido', invalido:'inválido', erro:'erro', 'sem-cert':'sem cert' };
+const CERT_TONE = { ok:'t-ok', expirando:'t-warn' };
+const STATE_LABEL = { online:'online', 'sem-acesso':'sem acesso', offline:'offline' };
+const POINT_LABEL = { 1:'esta instância', cf:'proxy Cloudflare', 0:'outro destino ou não resolve' };
+const POINT_TONE = { 1:'t-ok', cf:'', 0:'t-warn' };
+const CERT_SCALE_DAYS = 90; // validade de um certificado Let's Encrypt
 let state = { data:null, sort:{ k:'host', dir:1 } };
 let BRANDS = {};
-
-// texto claro/escuro conforme a luminância da cor da marca
-const fgFor = (hex) => {
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? '#111' : '#fff';
-};
 
 // um badge por provedor (o campo pode vir "A + B" quando os NS misturam provedores)
 function providerBadges(provider, extra = '') {
@@ -98,18 +202,20 @@ function providerBadges(provider, extra = '') {
   return names.map((name, i) => {
     const tail = i === names.length - 1 ? extra : '';
     const b = BRANDS[name];
-    if (!b) return `<span class="pb unknown" title="NS: ${esc(name)}"><span class="ab">DNS</span>${esc(name)}${tail}</span>`;
-    const icon = b.path ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${esc(b.path)}"/></svg>` : `<span class="ab">${esc(b.abbr)}</span>`;
-    return `<span class="pb" style="background:#${esc(b.hex)};color:${fgFor(b.hex)}">${icon}${esc(name)}${tail}</span>`;
+    if (!b) return `<span class="pb" title="NS: ${esc(name)}"><span class="ab" style="background:var(--line)">DNS</span>${esc(name)}${tail}</span>`;
+    const hex = '#' + b.hex;
+    const icon = b.path
+      ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${hex === '#000000' ? 'var(--text)' : hex}" d="${esc(b.path)}"/></svg>`
+      : `<span class="ab" style="background:${hex};color:#fff">${esc(b.abbr)}</span>`;
+    return `<span class="pb" style="background:color-mix(in srgb, ${hex} 14%, var(--raise));border-color:color-mix(in srgb, ${hex} 45%, var(--line))">${icon}${esc(name)}${tail}</span>`;
   }).join('');
 }
 
+const pointKey = (r) => (r.pointsHere ? '1' : r.dns.cloudflareProxy ? 'cf' : '0');
 const sortVal = {
   instance: (r) => r.instance, host: (r) => r.host, cert: (r) => r.cert.status + (r.cert.daysLeft ?? 9999),
   provider: (r) => r.dns.provider, point: (r) => pointKey(r), routers: (r) => r.routers.length,
 };
-
-const pointKey = (r) => (r.pointsHere ? '1' : r.dns.cloudflareProxy ? 'cf' : '0');
 
 function fillSelect(sel, values, label = (v) => v) {
   const cur = sel.value;
@@ -118,26 +224,74 @@ function fillSelect(sel, values, label = (v) => v) {
   sel.value = cur;
 }
 
+const ipList = (ips, empty) =>
+  `<span class="ips">${ips.length ? ips.map((ip) => `<span class="ip">${esc(ip)}</span>`).join('') : `<span class="ip none">${empty}</span>`}</span>`;
+
+const countBy = (rows, key) => rows.reduce((m, r) => ((m[key(r)] = (m[key(r)] || 0) + 1), m), {});
+
+function renderTrunks(d) {
+  $('#cards').innerHTML = d.instances.map((i) => {
+    const st = i.state || (i.ok ? 'online' : 'offline');
+    const body = i.ok
+      ? `<div class="trunk-stats"><span><b>${i.hosts}</b>endereços</span><span><b>${i.routers}</b>routers</span></div>`
+      : st === 'offline'
+        ? `<div class="trunk-err"><strong>Sem resposta da API</strong>Detalhe: ${esc(i.error)}</div>`
+        : `<div class="trunk-err"><strong>${esc(i.error)}</strong>${/HTTP 401/.test(i.error) ? 'Credencial ausente ou incorreta: preencha TRAEFIK_USER e TRAEFIK_PASSWORD no .env' : ''}</div>`;
+    return `<div role="button" tabindex="0" class="trunk ${st} ${$('#fInst').value === i.name ? 'on' : ''}" data-inst="${esc(i.name)}" aria-pressed="${$('#fInst').value === i.name}">
+      <div class="trunk-head"><span class="trunk-name">${esc(i.name)}</span><span class="signal">${STATE_LABEL[st]}</span>
+        ${i.version ? `<span class="trunk-ver">Traefik ${esc(i.version)}</span>` : ''}</div>
+      <a class="trunk-host" href="${esc(i.url)}/dashboard/" target="_blank" rel="noopener">${esc(new URL(i.url).hostname)}</a>
+      ${body}
+      <div class="trunk-ip">${ipList(i.ip, 'IP não resolvido')}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderSummary(d) {
+  const certs = countBy(d.rows, (r) => r.cert.status);
+  const points = countBy(d.rows, pointKey);
+  const provs = countBy(d.rows, (r) => r.dns.provider || '(sem NS)');
+  const seg = (filter, value, label, n, tone) =>
+    `<button type="button" class="seg ${tone} ${$(filter).value === value ? 'on' : ''}" data-filter="${filter}" data-value="${esc(value)}"><i></i>${esc(label)} <b>${n}</b></button>`;
+  const order = ['ok', 'expirando', 'default', 'invalido', 'expirado', 'sem-cert', 'erro'];
+  $('#summary').innerHTML = `
+    <div class="group"><span class="group-name">Certificados</span>${order.filter((s) => certs[s])
+      .map((s) => seg('#fCert', s, CERT_LABEL[s], certs[s], CERT_TONE[s] || 't-bad')).join('')}</div>
+    <div class="group"><span class="group-name">Destino do DNS</span>${['1', 'cf', '0'].filter((p) => points[p])
+      .map((p) => seg('#fPoint', p, POINT_LABEL[p], points[p], POINT_TONE[p])).join('')}</div>
+    <div class="group chips" id="provChips"><span class="group-name">Provedores</span>${Object.entries(provs).sort((a, b) => b[1] - a[1]).map(([prov, n]) =>
+      `<span data-prov="${esc(prov)}" class="${$('#fProv').value === prov ? 'on' : ''}" style="display:contents">${
+        prov === '(sem NS)' ? `<span class="pb">sem NS<b>${n}</b></span>` : providerBadges(prov, `<b>${n}</b>`)}</span>`).join('')}</div>`;
+}
+
+function certCell(c, resolvers) {
+  const issuer = [c.issuer, resolvers.length ? `resolver ${resolvers.join(', ')}` : ''].filter(Boolean).join(', ');
+  if (c.status === 'ok' || c.status === 'expirando') {
+    const pct = Math.max(2, Math.min(100, (c.daysLeft / CERT_SCALE_DAYS) * 100));
+    const label = c.status === 'ok' ? `${c.daysLeft} dias` : `<span class="flag expirando">expira em ${c.daysLeft} dias</span>`;
+    return `<div class="cert-ok ${c.status === 'ok' ? '' : 'cert-warn'}" title="${esc(c.detail)}">
+        ${c.status === 'ok' ? '<span class="dot" aria-label="emitido"></span>' : ''}<span class="days">${label}</span>
+        <span class="meter" aria-hidden="true"><span style="width:${pct}%"></span></span></div>
+      <span class="sub">${esc(issuer)}</span>`;
+  }
+  return `<span class="flag">${esc(CERT_LABEL[c.status] || c.status)}</span><span class="sub">${esc(c.detail)}${issuer ? ', ' + esc(issuer) : ''}</span>`;
+}
+
+function destCell(r) {
+  const [cls, label] = r.pointsHere ? ['', 'esta instância'] : r.dns.cloudflareProxy ? ['cf', 'proxy Cloudflare'] : r.dns.a.length ? ['other', 'outro destino'] : ['none', 'não resolve'];
+  return `<span class="dest ${cls}">${label}</span>
+    ${r.dns.cname ? `<span class="sub faint">CNAME ${esc(r.dns.cname)}</span>` : ''}
+    <span class="sub">${ipList(r.dns.a, 'sem registro A')}</span>`;
+}
+
 function render() {
   const d = state.data;
   if (!d) return;
-  $('#cards').innerHTML = d.instances.map((i) => `
-    <div class="card ${i.ok ? '' : 'err'}">
-      <b>${esc(i.name)}</b>
-      <a href="${esc(i.url)}/dashboard/" target="_blank" rel="noopener">${esc(new URL(i.url).hostname)}</a><br>
-      <small>${i.ok ? `Traefik ${esc(i.version)} · ${i.hosts} endereços · ${i.routers} routers` : 'ERRO: ' + esc(i.error) + (/HTTP 401/.test(i.error) ? '<br><b>credencial ausente/incorreta</b> — preencher TRAEFIK_USER/PASSWORD no .env' : '')}</small><br>
-      <small>IP ${esc(i.ip.join(', ') || '?')}</small>
-    </div>`).join('');
-
   fillSelect($('#fInst'), d.rows.map((r) => r.instance));
   fillSelect($('#fCert'), d.rows.map((r) => r.cert.status), (v) => CERT_LABEL[v] || v);
   fillSelect($('#fProv'), d.rows.map((r) => r.dns.provider || '(sem NS)'));
-
-  const counts = {};
-  for (const r of d.rows) counts[r.dns.provider || '(sem NS)'] = (counts[r.dns.provider || '(sem NS)'] || 0) + 1;
-  $('#provChips').innerHTML = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([prov, n]) =>
-    `<span data-prov="${esc(prov)}" class="${$('#fProv').value === prov ? 'on' : ''}" style="display:contents">${
-      prov === '(sem NS)' ? `<span class="pb unknown">sem NS<b>${n}</b></span>` : providerBadges(prov, `<b>${n}</b>`)}</span>`).join('');
+  renderTrunks(d);
+  renderSummary(d);
 
   const q = $('#q').value.toLowerCase();
   const rows = d.rows.filter((r) =>
@@ -149,28 +303,29 @@ function render() {
 
   const { k, dir } = state.sort;
   rows.sort((a, b) => (sortVal[k](a) > sortVal[k](b) ? dir : sortVal[k](a) < sortVal[k](b) ? -dir : a.host.localeCompare(b.host)));
+  document.querySelectorAll('th[data-k]').forEach((th) =>
+    th.dataset.k === k ? th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending') : th.removeAttribute('aria-sort'));
   $('#count').textContent = `${rows.length} de ${d.rows.length} endereços`;
 
-  $('#rows').innerHTML = rows.map((r) => `<tr>
-    <td>${esc(r.instance)}</td>
-    <td><a href="https://${esc(r.host)}" target="_blank" rel="noopener">${esc(r.host)}</a>
-      ${r.enabled ? '' : '<br><small>router desabilitado</small>'}</td>
-    <td><span class="badge ${esc(r.cert.status)}">${esc(CERT_LABEL[r.cert.status] || r.cert.status)}</span><br>
-      <small>${esc(r.cert.detail)}${r.cert.issuer ? ' · ' + esc(r.cert.issuer) : ''}${r.certResolvers.length ? ' · resolver ' + esc(r.certResolvers.join(', ')) : ''}</small></td>
-    <td>${providerBadges(r.dns.provider)}<br><small title="${esc(r.dns.nameservers.join('\n'))}">zona ${esc(r.dns.zone || '?')}</small></td>
-    <td><span class="${r.pointsHere || r.dns.cloudflareProxy ? 'yes' : 'no'}">${r.pointsHere ? '✔ esta instância' : r.dns.cloudflareProxy ? '☁ proxy Cloudflare' : r.dns.a.length ? '✖ outro destino' : '✖ não resolve'}</span><br>
-      <small>${esc(r.dns.cname ? 'CNAME ' + r.dns.cname + ' → ' : '')}${esc(r.dns.a.join(', ') || 'sem A')}</small></td>
-    <td><details><summary>${r.routers.length} router(s)</summary>
-      ${r.routers.map((x) => `<div><b>${esc(x.name)}</b> → ${esc(x.service)}<br><code>${esc(x.rule)}</code></div>`).join('')}
+  $('#rows').innerHTML = rows.length ? rows.map((r) => `<tr>
+    <td class="inst">${esc(r.instance)}</td>
+    <td><a class="host" href="https://${esc(r.host)}" target="_blank" rel="noopener">${esc(r.host)}</a>
+      ${r.enabled ? '' : '<span class="sub">router desabilitado</span>'}</td>
+    <td>${certCell(r.cert, r.certResolvers)}</td>
+    <td>${providerBadges(r.dns.provider)}<span class="sub faint" title="${esc(r.dns.nameservers.join('\n'))}">zona ${esc(r.dns.zone || '?')}</span></td>
+    <td>${destCell(r)}</td>
+    <td><details><summary>${r.routers.length} router${r.routers.length > 1 ? 's' : ''}</summary>
+      ${r.routers.map((x) => `<div class="router"><b>${esc(x.name)}</b> → ${esc(x.service)}<br><code>${esc(x.rule)}</code></div>`).join('')}
     </details></td>
-  </tr>`).join('');
+  </tr>`).join('') : `<tr><td colspan="6" class="empty">Nenhum endereço com esses filtros. Limpe a busca ou clique de novo no filtro ativo.</td></tr>`;
 }
 
 function setData(j) {
   state.data = j.data;
+  $('#ver').textContent = `v${j.version}`;
   $('#status').textContent = j.data
-    ? `v${j.version} · última varredura ${new Date(j.data.finishedAt).toLocaleString('pt-BR')}${j.scanning ? ' · varrendo…' : ''}`
-    : `v${j.version} · primeira varredura em andamento…`;
+    ? `última varredura ${new Date(j.data.finishedAt).toLocaleString('pt-BR')}${j.scanning ? ', varrendo…' : ''}`
+    : 'primeira varredura em andamento…';
   render();
 }
 
@@ -178,7 +333,7 @@ async function load() {
   if (!Object.keys(BRANDS).length) BRANDS = await fetch('providers.json').then((r) => r.json()).catch(() => ({}));
   const r = await fetch('api/data', { cache: 'no-store' }).catch((e) => ({ ok: false, status: e.message }));
   if (!r.ok) {
-    $('#status').textContent = `falha ao carregar dados (${r.status}) — tentando de novo…`;
+    $('#status').textContent = `falha ao carregar dados (${r.status}), tentando de novo…`;
     return setTimeout(load, 3000);
   }
   const j = await r.json();
@@ -191,10 +346,24 @@ $('#refresh').onclick = async () => {
   $('#status').textContent = 'varrendo instâncias…';
   try { setData(await (await fetch('api/refresh', { method: 'POST' })).json()); } finally { $('#refresh').disabled = false; }
 };
-$('#provChips').onclick = (e) => {
+// cards de instância, segmentos do resumo e chips de provedor alternam o filtro correspondente
+function toggleInstance(e) {
+  const t = e.target.closest('[data-inst]');
+  if (!t || e.target.closest('a')) return;
+  if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  $('#fInst').value = $('#fInst').value === t.dataset.inst ? '' : t.dataset.inst;
+  render();
+  document.querySelector(`[data-inst="${CSS.escape(t.dataset.inst)}"]`)?.focus();
+}
+$('#cards').addEventListener('click', toggleInstance);
+$('#cards').addEventListener('keydown', toggleInstance);
+$('#summary').onclick = (e) => {
+  const seg = e.target.closest('[data-filter]');
   const chip = e.target.closest('[data-prov]');
-  if (!chip) return;
-  $('#fProv').value = $('#fProv').value === chip.dataset.prov ? '' : chip.dataset.prov;
+  if (seg) $(seg.dataset.filter).value = $(seg.dataset.filter).value === seg.dataset.value ? '' : seg.dataset.value;
+  else if (chip) $('#fProv').value = $('#fProv').value === chip.dataset.prov ? '' : chip.dataset.prov;
+  else return;
   render();
 };
 for (const id of ['#q', '#fInst', '#fCert', '#fProv', '#fPoint']) $(id).addEventListener('input', render);

@@ -38,6 +38,12 @@ export function groupByHost(instanceName, routers) {
   return [...byHost.values()].map((e) => ({ ...e, certResolvers: [...e.certResolvers] }));
 }
 
+// online = API respondeu; sem-acesso = respondeu com erro HTTP (ex.: 401); offline = sem resposta
+export function instanceState(err) {
+  if (!err) return 'online';
+  return err.status ? 'sem-acesso' : 'offline';
+}
+
 export async function scan(instances, dns, { concurrency = 16 } = {}) {
   const startedAt = new Date().toISOString();
   const instanceResults = await Promise.all(
@@ -45,9 +51,9 @@ export async function scan(instances, dns, { concurrency = 16 } = {}) {
       const ip = await instanceIps(inst.url, dns);
       try {
         const { version, routers } = await fetchRouters(inst);
-        return { name: inst.name, url: inst.url, ip, version, ok: true, routers: routers.length, hosts: groupByHost(inst.name, routers) };
+        return { name: inst.name, url: inst.url, ip, version, ok: true, state: instanceState(null), routers: routers.length, hosts: groupByHost(inst.name, routers) };
       } catch (e) {
-        return { name: inst.name, url: inst.url, ip, ok: false, error: e.message, routers: 0, hosts: [] };
+        return { name: inst.name, url: inst.url, ip, ok: false, state: instanceState(e), error: e.message, routers: 0, hosts: [] };
       }
     }),
   );

@@ -25,7 +25,7 @@ async function getJson(inst, path) {
   const headers = {};
   if (inst.user) headers.Authorization = `Basic ${Buffer.from(`${inst.user}:${inst.password}`).toString('base64')}`;
   const res = await fetch(inst.url + path, { headers, signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error(`${path} -> HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`${path} -> HTTP ${res.status}`), { status: res.status });
   return { body: await res.json(), headers: res.headers };
 }
 

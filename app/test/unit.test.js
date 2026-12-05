@@ -4,7 +4,7 @@ import { hostsFromV1Rule, hostsFromV2Rule, routersFromV1Providers, routersFromV2
 import { providerFromNameservers, isCloudflareIp } from '../src/dns.js';
 import { classifyCert } from '../src/certs.js';
 import { parseInstances } from '../src/traefik.js';
-import { groupByHost, instanceIps } from '../src/scan.js';
+import { groupByHost, instanceIps, instanceState } from '../src/scan.js';
 
 test('v1: Host com vários domínios e path', () => {
   assert.deepEqual(hostsFromV1Rule('Host:a.example.com,pac.interop.com.br;PathPrefixStrip:/grafana'), ['a.example.com', 'pac.interop.com.br']);
@@ -121,4 +121,11 @@ test('todo provedor detectado tem visual (ícone ou sigla + cor)', async () => {
     assert.ok(b, `sem visual para ${name}`);
     assert.ok(b.slug || (/^[0-9A-F]{6}$/i.test(b.hex) && b.abbr), `visual incompleto para ${name}`);
   }
+});
+
+test('estado da instância: online, sem acesso (erro HTTP) ou offline (sem resposta)', () => {
+  assert.equal(instanceState(null), 'online');
+  assert.equal(instanceState(Object.assign(new Error('/api/version -> HTTP 401'), { status: 401 })), 'sem-acesso');
+  assert.equal(instanceState(new TypeError('fetch failed')), 'offline');
+  assert.equal(instanceState(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 'offline');
 });

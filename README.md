@@ -11,18 +11,22 @@ Arquitetura e fluxo (diagramas): [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
 
 ## O que mostra
 
-- **Instâncias** — cards com versão do Traefik, nº de routers/endereços e erros de API (ex.: credencial ausente).
+- **Instâncias** — cards com indicador **online** (API respondeu), **sem acesso** (erro HTTP, ex.: credencial
+  ausente) ou **offline** (sem resposta), versão do Traefik, nº de endereços/routers e IP. Clicar filtra pela instância.
 - **Endereço** — cada hostname concreto de `Host(...)`/`HostSNI(...)` (v2/v3) ou `Host:` (v1), agrupando os routers
   que o usam. `HostRegexp` e wildcards são ignorados.
 - **Certificado** — emitido / expirando / não emitido (cert default do Traefik) / inválido / expirado / erro, com
-  emissor e dias restantes. O handshake TLS vai ao IP da própria instância com SNI do endereço.
+  emissor e dias restantes. Certificado válido aparece discreto, com uma régua de validade (escala de 90 dias); só
+  os problemas ganham destaque. O handshake TLS vai ao IP da própria instância com SNI do endereço.
 - **Provedor DNS** — pelos NS da zona (Cloudflare, Route 53, Azure, GoDaddy, Registro.br, OVH, DigitalOcean…), com
   badge colorido e ícone da marca; desconhecido mostra o domínio dos NS. Chips no topo contam por provedor e filtram.
 - **Resolve para** — se o A do endereço aponta para o IP da instância, para o proxy da Cloudflare, outro destino ou
-  não resolve.
+  não resolve. IPs aparecem sempre em fonte monoespaçada, no mesmo formato em toda a tela.
 - **Routers** — regra e service de cada router do endereço.
 
-Filtros por texto, instância, status do cert, provedor e destino do DNS; colunas ordenáveis; revarredura periódica.
+Uma faixa de resumo conta certificados por status, destinos do DNS e provedores; cada item aplica o filtro
+correspondente. Filtros por texto, instância, status do cert, provedor e destino do DNS; colunas ordenáveis;
+revarredura periódica. Interface em IBM Plex (Sans, Condensed e Mono), embutida na imagem — sem CDN.
 
 ## Início rápido
 
