@@ -246,7 +246,7 @@ function renderTrunks(d) {
     return `<div role="button" tabindex="0" class="trunk ${st} ${$('#fInst').value === i.name ? 'on' : ''}" data-inst="${esc(i.name)}" aria-pressed="${$('#fInst').value === i.name}">
       <div class="trunk-head"><span class="trunk-name">${esc(i.name)}</span><span class="signal">${STATE_LABEL[st]}</span>
         ${i.version ? `<span class="trunk-ver">Traefik ${esc(i.version)}</span>` : ''}</div>
-      <a class="trunk-host" href="${esc(i.url)}/dashboard/" target="_blank" rel="noopener">${esc(new URL(i.url).hostname)}</a>
+      <a class="trunk-host" href="${esc(i.publicUrl || i.url)}/dashboard/" target="_blank" rel="noopener">${esc(new URL(i.publicUrl || i.url).hostname)}</a>
       ${body}
       <div class="trunk-ip">${ipList(i.ip, 'IP não resolvido')}</div>
     </div>`;

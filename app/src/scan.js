@@ -8,10 +8,13 @@ export async function instanceIps(url, dns) {
 }
 
 // ip: IPs públicos da instância (comparados com o DNS de cada endereço).
-// tlsHost: onde o teste de certificado conecta — o próprio IP, ou o endereço da URL quando o IP
-// público foi informado (TRAEFIK_<NOME>_PUBLIC_IP) porque não é alcançável de onde o app roda.
+// tlsHost: onde o teste de certificado conecta — o próprio IP, ou o host da URL interna quando a
+// instância tem IP/URL pública (TRAEFIK_<NOME>_PUBLIC_IP/_URL), porque o público não é alcançável daqui.
 export async function instanceTarget(inst, dns) {
-  if (inst.publicIps?.length) return { ip: inst.publicIps, tlsHost: new URL(inst.url).hostname.replace(/^\[|\]$/g, '') };
+  if (inst.publicIps?.length || inst.publicUrl) {
+    const ip = inst.publicIps?.length ? inst.publicIps : await instanceIps(inst.publicUrl, dns);
+    return { ip, tlsHost: new URL(inst.url).hostname.replace(/^\[|\]$/g, '') };
+  }
   const ip = await instanceIps(inst.url, dns);
   return { ip, tlsHost: ip[0] || '' };
 }
@@ -60,9 +63,9 @@ export async function scan(instances, dns, { concurrency = 16 } = {}) {
       const { ip, tlsHost } = await instanceTarget(inst, dns);
       try {
         const { version, routers } = await fetchRouters(inst);
-        return { name: inst.name, url: inst.url, ip, tlsHost, version, ok: true, state: instanceState(null), routers: routers.length, hosts: groupByHost(inst.name, routers) };
+        return { name: inst.name, url: inst.url, publicUrl: inst.publicUrl || '', ip, tlsHost, version, ok: true, state: instanceState(null), routers: routers.length, hosts: groupByHost(inst.name, routers) };
       } catch (e) {
-        return { name: inst.name, url: inst.url, ip, tlsHost, ok: false, state: instanceState(e), error: e.message, routers: 0, hosts: [] };
+        return { name: inst.name, url: inst.url, publicUrl: inst.publicUrl || '', ip, tlsHost, ok: false, state: instanceState(e), error: e.message, routers: 0, hosts: [] };
       }
     }),
   );

@@ -63,5 +63,6 @@ sequenceDiagram
 O handshake vai ao **IP da instância** (não ao DNS do endereço), então mostra o cert que aquele Traefik
 tem para o nome — mesmo que o DNS aponte para outro lugar (coluna "Resolve para").
 
-Quando a instância é acessada por uma URL interna (mesmo cluster, sem *hairpin NAT*), `TRAEFIK_<NOME>_PUBLIC_IP`
-informa o IP público: ele é usado na comparação com o DNS, e o handshake vai ao host da URL interna.
+Quando a instância é acessada por uma URL interna (mesmo cluster, sem *hairpin NAT*), `TRAEFIK_<NOME>_PUBLIC_URL`
+informa o endereço público (exibido no card; o IP público sai do DNS dele) e `TRAEFIK_<NOME>_PUBLIC_IP` pode fixar
+o IP. O IP público é usado na comparação com o DNS, e o handshake vai ao host da URL interna.

@@ -96,14 +96,37 @@ test('parseInstances com credencial padrão e por instância', () => {
     TRAEFIK_USER: 'admin', TRAEFIK_PASSWORD: 'p', TRAEFIK_C14_USER: 'other', TRAEFIK_C14_PASSWORD: 'q',
   });
   assert.deepEqual(list, [
-    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p', publicIps: [] },
-    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q', publicIps: [] },
+    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p', publicIps: [], publicUrl: '' },
+    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q', publicIps: [], publicUrl: '' },
   ]);
 });
 
 test('parseInstances lê IP público por instância (TRAEFIK_<NOME>_PUBLIC_IP)', () => {
   const [inst] = parseInstances({ TRAEFIK_INSTANCES: 'c14=http://balancer_traefik:8080', TRAEFIK_C14_PUBLIC_IP: ' 1.2.3.4, 1.2.3.5 ' });
   assert.deepEqual(inst.publicIps, ['1.2.3.4', '1.2.3.5']);
+});
+
+test('parseInstances lê URL pública por instância (TRAEFIK_<NOME>_PUBLIC_URL)', () => {
+  const [inst] = parseInstances({ TRAEFIK_INSTANCES: 'c14=http://balancer_traefik:8080', TRAEFIK_C14_PUBLIC_URL: 'https://traefik.c14.example.com/' });
+  assert.equal(inst.publicUrl, 'https://traefik.c14.example.com');
+});
+
+test('alvo da instância com URL pública: IP vem do DNS do nome público e TLS pelo endereço interno', async () => {
+  const asked = [];
+  const dns = { addresses: async (h) => { asked.push(h); return { a: ['5.6.7.8'] }; } };
+  assert.deepEqual(
+    await instanceTarget({ url: 'http://balancer_traefik:8080', publicIps: [], publicUrl: 'https://traefik.c14.example.com' }, dns),
+    { ip: ['5.6.7.8'], tlsHost: 'balancer_traefik' },
+  );
+  assert.deepEqual(asked, ['traefik.c14.example.com']);
+});
+
+test('IP público informado tem precedência sobre o DNS da URL pública', async () => {
+  const dns = { addresses: async () => { throw new Error('não deve consultar o DNS'); } };
+  assert.deepEqual(
+    (await instanceTarget({ url: 'http://balancer_traefik:8080', publicIps: ['1.2.3.4'], publicUrl: 'https://traefik.c14.example.com' }, dns)).ip,
+    ['1.2.3.4'],
+  );
 });
 
 test('alvo da instância sem IP público: IP do DNS e TLS nesse IP', async () => {
