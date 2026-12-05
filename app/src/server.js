@@ -9,6 +9,7 @@ const { scan } = await import('./scan.js');
 
 const PORT = Number(process.env.PORT || 3000);
 const REFRESH_MINUTES = Number(process.env.REFRESH_MINUTES || 30);
+const AUTH_LOGOUT_URL = process.env.AUTH_LOGOUT_URL || '';
 const instances = parseInstances(process.env);
 const dnsServers = (process.env.DNS_SERVERS || '1.1.1.1,8.8.8.8').split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -37,6 +38,19 @@ const fontsDir = new URL('../public/fonts/', import.meta.url);
 const fonts = new Map();
 for (const f of await readdir(fontsDir).catch(() => [])) if (f.endsWith('.woff2')) fonts.set(`/fonts/${f}`, await readFile(new URL(f, fontsDir)));
 
+// Identidade repassada pelo forward-auth (Authelia: Remote-*). Só para exibição — a autorização é do proxy.
+function remoteUser(req) {
+  const h = req.headers;
+  if (!h['remote-user']) return null;
+  return {
+    user: h['remote-user'],
+    name: h['remote-name'] || h['remote-user'],
+    email: h['remote-email'] || '',
+    groups: (h['remote-groups'] || '').split(',').map((g) => g.trim()).filter(Boolean),
+    logoutUrl: AUTH_LOGOUT_URL,
+  };
+}
+
 function json(res, code, body) {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -61,10 +75,10 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=31536000, immutable' });
     return res.end(fonts.get(pathname));
   }
-  if (req.method === 'GET' && pathname === '/api/data') return json(res, 200, { version: VERSION, scanning: Boolean(running), data });
+  if (req.method === 'GET' && pathname === '/api/data') return json(res, 200, { version: VERSION, scanning: Boolean(running), user: remoteUser(req), data });
   if (req.method === 'POST' && pathname === '/api/refresh') {
     await refresh();
-    return json(res, 200, { version: VERSION, scanning: false, data });
+    return json(res, 200, { version: VERSION, scanning: false, user: remoteUser(req), data });
   }
   if (pathname === '/healthz') return json(res, 200, { ok: true, version: VERSION });
   json(res, 404, { error: 'not found' });

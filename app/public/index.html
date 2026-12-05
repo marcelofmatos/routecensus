@@ -34,6 +34,11 @@
   .brand img { width:26px; height:26px; }
   .scan { margin-left:auto; display:flex; align-items:center; gap:14px; color:var(--muted); font-size:13px; }
   .scan .ver { color:var(--faint); }
+  .who { display:flex; align-items:center; gap:8px; padding-left:14px; border-left:1px solid var(--line); color:var(--text); }
+  .who[hidden] { display:none; }
+  .who .avatar { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:var(--raise);
+                 border:1px solid var(--line); font-size:11px; font-weight:600; color:var(--link); }
+  .who a { color:var(--muted); font-size:12.5px; }
   .btn { background:var(--raise); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; font-weight:500; }
   .btn:hover { border-color:var(--link); }
   .btn:disabled { opacity:.6; cursor:progress; }
@@ -150,6 +155,7 @@
   <div class="scan">
     <span id="status">carregando…</span>
     <span class="ver" id="ver"></span>
+    <span class="who" id="who" hidden></span>
     <button class="btn" id="refresh">Atualizar agora</button>
   </div>
 </header>
@@ -323,15 +329,34 @@ function render() {
 function setData(j) {
   state.data = j.data;
   $('#ver').textContent = `v${j.version}`;
+  const u = j.user;
+  $('#who').hidden = !u;
+  if (u) {
+    const initials = u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+    $('#who').innerHTML = `<span class="avatar" aria-hidden="true">${esc(initials)}</span>
+      <span title="${esc([u.user, u.email, u.groups.join(', ')].filter(Boolean).join('\n'))}">Logado como ${esc(u.name)}</span>
+      ${u.logoutUrl ? `<a href="${esc(u.logoutUrl)}">Sair</a>` : ''}`;
+  }
   $('#status').textContent = j.data
     ? `última varredura ${new Date(j.data.finishedAt).toLocaleString('pt-BR')}${j.scanning ? ', varrendo…' : ''}`
     : 'primeira varredura em andamento…';
   render();
 }
 
+// Accept JSON: atrás de forward-auth (Authelia) a sessão expirada vira 401 em vez de redirect para o login
+async function api(path, opts = {}) {
+  const r = await fetch(path, { cache: 'no-store', ...opts, headers: { Accept: 'application/json' } }).catch((e) => ({ ok: false, status: e.message }));
+  if (r.status === 401) {
+    $('#status').textContent = 'sessão expirada, abrindo o login…';
+    location.reload();
+  }
+  return r;
+}
+
 async function load() {
   if (!Object.keys(BRANDS).length) BRANDS = await fetch('providers.json').then((r) => r.json()).catch(() => ({}));
-  const r = await fetch('api/data', { cache: 'no-store' }).catch((e) => ({ ok: false, status: e.message }));
+  const r = await api('api/data');
+  if (r.status === 401) return;
   if (!r.ok) {
     $('#status').textContent = `falha ao carregar dados (${r.status}), tentando de novo…`;
     return setTimeout(load, 3000);
@@ -344,7 +369,11 @@ async function load() {
 $('#refresh').onclick = async () => {
   $('#refresh').disabled = true;
   $('#status').textContent = 'varrendo instâncias…';
-  try { setData(await (await fetch('api/refresh', { method: 'POST' })).json()); } finally { $('#refresh').disabled = false; }
+  try {
+    const r = await api('api/refresh', { method: 'POST' });
+    if (r.ok) setData(await r.json());
+    else if (r.status !== 401) $('#status').textContent = `falha ao atualizar (${r.status})`;
+  } finally { $('#refresh').disabled = false; }
 };
 // cards de instância, segmentos do resumo e chips de provedor alternam o filtro correspondente
 function toggleInstance(e) {

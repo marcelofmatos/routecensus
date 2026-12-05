@@ -5,7 +5,8 @@
 ```mermaid
 flowchart LR
   U["Navegador"] -->|"HTTPS"| T["Traefik local<br/>(reverse proxy do routecensus)"]
-  T -->|"rede web, HTTP :3000"| A["routecensus<br/>Node 22, sem dependências em runtime"]
+  T -.->|"forwardAuth (opcional)"| AU["Authelia<br/>login + grupo"]
+  T -->|"rede web, HTTP :3000<br/>+ headers Remote-*"| A["routecensus<br/>Node 22, sem dependências em runtime"]
   subgraph REMOTO["Instâncias Traefik monitoradas"]
     V1["Traefik v1.x<br/>/api/providers"]
     V3["Traefik v2.x / v3.x<br/>/api/http/routers, /api/tcp/routers"]
@@ -18,6 +19,7 @@ flowchart LR
 
 - **Sem estado em disco**: o resultado da última varredura fica em memória; reinício = nova varredura.
 - **Config** só por env (`.env`): instâncias, credenciais, resolvers, intervalo, limiar de expiração.
+- **Autenticação**: delegada ao proxy (Authelia via `forwardAuth`, opcional); o app só exibe o usuário dos headers `Remote-*`.
 - **Ícones dos provedores**: gerados no estágio de build da imagem a partir do simple-icons (`providers.json`).
 
 ## Fluxo de uma varredura

@@ -1,0 +1,14 @@
+# Proteção opcional com Authelia (forward-auth do Traefik).
+# Ativar junto com o compose principal — no .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.authelia.yml
+#   AUTH_LOGOUT_URL=https://auth.<seu-dominio>/logout
+# Requer o middleware `authelia@docker` (definido na stack do Authelia) repassando
+# Remote-User, Remote-Name, Remote-Email e Remote-Groups — o app mostra "Logado como".
+services:
+  app:
+    environment:
+      - AUTH_LOGOUT_URL
+    labels:
+      # router explícito (o host continua vindo do defaultRule do Traefik)
+      - traefik.http.routers.routecensus-app.service=routecensus-app
+      - traefik.http.routers.routecensus-app.middlewares=authelia@docker

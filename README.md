@@ -49,8 +49,23 @@ As instâncias monitoradas precisam ter a **API** habilitada (`api.dashboard`/`-
 
 O routecensus **não tem autenticação própria**. A interface expõe o inventário de domínios, regras e services das
 instâncias (nunca as credenciais, que ficam só no `.env` do servidor). Fora de uma rede confiável, publique-o atrás
-de autenticação no proxy — `basicAuth` ou `forwardAuth` (Authelia, oauth2-proxy…) do Traefik; há um exemplo
-comentado no `docker-compose.yml`. Chamadas simultâneas a `POST /api/refresh` reaproveitam a mesma varredura.
+de autenticação no proxy — `basicAuth` ou `forwardAuth` do Traefik. Chamadas simultâneas a `POST /api/refresh`
+reaproveitam a mesma varredura.
+
+### Com Authelia
+
+O `docker-compose.authelia.yml` liga o middleware `authelia@docker` (forward-auth) ao router do app. Ative no `.env`:
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.authelia.yml
+AUTH_LOGOUT_URL=https://auth.example.com/logout
+```
+
+No Authelia: uma regra em `access_control` para o host do app (ex.: `policy: one_factor` com
+`subject: ['group:admins']`) e um `session.cookies` cujo domínio cubra o app e o portal. O middleware precisa repassar
+`Remote-User`, `Remote-Name`, `Remote-Email` e `Remote-Groups` (`authResponseHeaders`): o cabeçalho mostra
+"Logado como" e o link **Sair**. Esses headers servem só para exibição; quem autoriza é o proxy. Com a sessão expirada,
+a API responde 401 (o front pede JSON) e a página recarrega, abrindo o login.
 
 A verificação de certificado conecta com `rejectUnauthorized: false` **de propósito**: o objetivo é inspecionar
 inclusive certificados inválidos; nenhum dado é enviado nessa conexão e a validade é avaliada pelo próprio app.
