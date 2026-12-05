@@ -1,0 +1,14 @@
+{
+  "name": "routecensus",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "icons": "node scripts/build-icons.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "simple-icons": "16.39.0"
+  }
+}

@@ -1,0 +1,26 @@
+# routecensus — inventário dos endereços de várias instâncias Traefik (v1/v2/v3):
+# certificado servido + provedor DNS de cada domínio.
+#
+# Atrás de um Traefik com rede externa `web`. O host vem do defaultRule do seu Traefik
+# (ex.: Host(`<service>.<projeto>.mbm`) -> app.routecensus.mbm). Sem Traefik: descomente `ports`.
+services:
+  app:
+    build:
+      context: ./app
+      args:
+        APP_VERSION: ${IMAGE_TAG:-latest}
+    # imagem publicada pelo workflow release-and-build; `--build` gera local com o mesmo nome
+    image: ghcr.io/marcelofmatos/routecensus:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    # ports: ["3000:3000"]
+    networks: [default, web]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      # o nome do service do Traefik é GLOBAL no provider docker -> sempre <projeto>-<service>
+      - traefik.http.services.routecensus-app.loadbalancer.server.port=3000
+
+networks:
+  web:
+    external: true

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traefik Routes</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root { --bg:#0f1720; --panel:#16212c; --line:#243241; --fg:#dce5ee; --muted:#8a9bb0; --ok:#2fa36b; --warn:#d9962b; --bad:#d9534f; --info:#3b82c4; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; font-weight:600; }
+  .muted { color:var(--muted); }
+  main { padding:16px 24px; }
+  .cards { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; min-width:150px; }
+  .card b { display:block; font-size:15px; }
+  .card.err { border-color:var(--bad); }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  input, select, button { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; }
+  input[type=search] { min-width:260px; }
+  button { cursor:pointer; } button:hover { border-color:var(--info); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { position:sticky; top:0; background:var(--bg); cursor:pointer; user-select:none; white-space:nowrap; color:var(--muted); font-weight:600; }
+  tr:hover td { background:#1a2633; }
+  a { color:#7fb7ec; text-decoration:none; } a:hover { text-decoration:underline; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; color:#fff; }
+  .ok { background:var(--ok); } .expirando { background:var(--warn); } .default, .invalido, .expirado, .erro, .sem-cert { background:var(--bad); }
+  .yes { color:var(--ok); } .no { color:var(--warn); }
+  small { color:var(--muted); }
+  .pb { display:inline-flex; align-items:center; gap:5px; padding:2px 9px 2px 6px; border-radius:12px; font-size:12px; font-weight:600;
+        border:1px solid rgba(255,255,255,.18); white-space:nowrap; margin:0 4px 3px 0; }
+  .pb svg { width:13px; height:13px; fill:currentColor; flex:none; }
+  .pb .ab { font-size:9px; font-weight:800; letter-spacing:.02em; min-width:13px; text-align:center; opacity:.95; }
+  .pb.unknown { background:#2b3846; color:#c9d6e3; }
+  .chips { display:flex; flex-wrap:wrap; align-items:center; gap:2px; margin-bottom:12px; }
+  .chips .pb { cursor:pointer; opacity:.85; } .chips .pb:hover { opacity:1; }
+  .chips .on .pb { opacity:1; outline:2px solid #fff; outline-offset:1px; }
+  .chips .pb b { font-weight:800; margin-left:3px; opacity:.8; }
+  details summary { cursor:pointer; color:var(--muted); }
+  code { font-size:12px; color:#c9d6e3; word-break:break-all; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Traefik Routes</h1>
+  <span class="muted" id="status">carregando…</span>
+  <span style="flex:1"></span>
+  <button id="refresh">Atualizar agora</button>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+  <div class="chips" id="provChips"></div>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Filtrar por endereço, router, regra…">
+    <select id="fInst"><option value="">Todas as instâncias</option></select>
+    <select id="fCert"><option value="">Qualquer certificado</option></select>
+    <select id="fProv"><option value="">Qualquer provedor DNS</option></select>
+    <select id="fPoint">
+      <option value="">DNS: qualquer</option>
+      <option value="1">DNS aponta para a instância</option>
+      <option value="cf">DNS via proxy Cloudflare</option>
+      <option value="0">DNS aponta para outro lugar</option>
+    </select>
+    <span class="muted" id="count"></span>
+  </div>
+  <table>
+    <thead><tr>
+      <th data-k="instance">Instância</th>
+      <th data-k="host">Endereço</th>
+      <th data-k="cert">Certificado</th>
+      <th data-k="provider">Provedor DNS</th>
+      <th data-k="point">Resolve para</th>
+      <th data-k="routers">Routers</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const CERT_LABEL = { ok:'emitido', expirando:'expirando', expirado:'expirado', default:'não emitido', invalido:'inválido', erro:'erro', 'sem-cert':'sem cert' };
+let state = { data:null, sort:{ k:'host', dir:1 } };
+let BRANDS = {};
+
+// texto claro/escuro conforme a luminância da cor da marca
+const fgFor = (hex) => {
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? '#111' : '#fff';
+};
+
+// um badge por provedor (o campo pode vir "A + B" quando os NS misturam provedores)
+function providerBadges(provider, extra = '') {
+  if (!provider) return '—';
+  const names = provider.split(' + ');
+  return names.map((name, i) => {
+    const tail = i === names.length - 1 ? extra : '';
+    const b = BRANDS[name];
+    if (!b) return `<span class="pb unknown" title="NS: ${esc(name)}"><span class="ab">DNS</span>${esc(name)}${tail}</span>`;
+    const icon = b.path ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${esc(b.path)}"/></svg>` : `<span class="ab">${esc(b.abbr)}</span>`;
+    return `<span class="pb" style="background:#${esc(b.hex)};color:${fgFor(b.hex)}">${icon}${esc(name)}${tail}</span>`;
+  }).join('');
+}
+
+const sortVal = {
+  instance: (r) => r.instance, host: (r) => r.host, cert: (r) => r.cert.status + (r.cert.daysLeft ?? 9999),
+  provider: (r) => r.dns.provider, point: (r) => pointKey(r), routers: (r) => r.routers.length,
+};
+
+const pointKey = (r) => (r.pointsHere ? '1' : r.dns.cloudflareProxy ? 'cf' : '0');
+
+function fillSelect(sel, values, label = (v) => v) {
+  const cur = sel.value;
+  sel.length = 1;
+  for (const v of [...new Set(values)].filter(Boolean).sort()) sel.add(new Option(label(v), v));
+  sel.value = cur;
+}
+
+function render() {
+  const d = state.data;
+  if (!d) return;
+  $('#cards').innerHTML = d.instances.map((i) => `
+    <div class="card ${i.ok ? '' : 'err'}">
+      <b>${esc(i.name)}</b>
+      <a href="${esc(i.url)}/dashboard/" target="_blank" rel="noopener">${esc(new URL(i.url).hostname)}</a><br>
+      <small>${i.ok ? `Traefik ${esc(i.version)} · ${i.hosts} endereços · ${i.routers} routers` : 'ERRO: ' + esc(i.error) + (/HTTP 401/.test(i.error) ? '<br><b>credencial ausente/incorreta</b> — preencher TRAEFIK_USER/PASSWORD no .env' : '')}</small><br>
+      <small>IP ${esc(i.ip.join(', ') || '?')}</small>
+    </div>`).join('');
+
+  fillSelect($('#fInst'), d.rows.map((r) => r.instance));
+  fillSelect($('#fCert'), d.rows.map((r) => r.cert.status), (v) => CERT_LABEL[v] || v);
+  fillSelect($('#fProv'), d.rows.map((r) => r.dns.provider || '(sem NS)'));
+
+  const counts = {};
+  for (const r of d.rows) counts[r.dns.provider || '(sem NS)'] = (counts[r.dns.provider || '(sem NS)'] || 0) + 1;
+  $('#provChips').innerHTML = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([prov, n]) =>
+    `<span data-prov="${esc(prov)}" class="${$('#fProv').value === prov ? 'on' : ''}" style="display:contents">${
+      prov === '(sem NS)' ? `<span class="pb unknown">sem NS<b>${n}</b></span>` : providerBadges(prov, `<b>${n}</b>`)}</span>`).join('');
+
+  const q = $('#q').value.toLowerCase();
+  const rows = d.rows.filter((r) =>
+    (!q || [r.host, ...r.routers.map((x) => x.name + ' ' + x.rule + ' ' + x.service)].join(' ').toLowerCase().includes(q)) &&
+    (!$('#fInst').value || r.instance === $('#fInst').value) &&
+    (!$('#fCert').value || r.cert.status === $('#fCert').value) &&
+    (!$('#fProv').value || (r.dns.provider || '(sem NS)') === $('#fProv').value) &&
+    (!$('#fPoint').value || pointKey(r) === $('#fPoint').value));
+
+  const { k, dir } = state.sort;
+  rows.sort((a, b) => (sortVal[k](a) > sortVal[k](b) ? dir : sortVal[k](a) < sortVal[k](b) ? -dir : a.host.localeCompare(b.host)));
+  $('#count').textContent = `${rows.length} de ${d.rows.length} endereços`;
+
+  $('#rows').innerHTML = rows.map((r) => `<tr>
+    <td>${esc(r.instance)}</td>
+    <td><a href="https://${esc(r.host)}" target="_blank" rel="noopener">${esc(r.host)}</a>
+      ${r.enabled ? '' : '<br><small>router desabilitado</small>'}</td>
+    <td><span class="badge ${esc(r.cert.status)}">${esc(CERT_LABEL[r.cert.status] || r.cert.status)}</span><br>
+      <small>${esc(r.cert.detail)}${r.cert.issuer ? ' · ' + esc(r.cert.issuer) : ''}${r.certResolvers.length ? ' · resolver ' + esc(r.certResolvers.join(', ')) : ''}</small></td>
+    <td>${providerBadges(r.dns.provider)}<br><small title="${esc(r.dns.nameservers.join('\n'))}">zona ${esc(r.dns.zone || '?')}</small></td>
+    <td><span class="${r.pointsHere || r.dns.cloudflareProxy ? 'yes' : 'no'}">${r.pointsHere ? '✔ esta instância' : r.dns.cloudflareProxy ? '☁ proxy Cloudflare' : r.dns.a.length ? '✖ outro destino' : '✖ não resolve'}</span><br>
+      <small>${esc(r.dns.cname ? 'CNAME ' + r.dns.cname + ' → ' : '')}${esc(r.dns.a.join(', ') || 'sem A')}</small></td>
+    <td><details><summary>${r.routers.length} router(s)</summary>
+      ${r.routers.map((x) => `<div><b>${esc(x.name)}</b> → ${esc(x.service)}<br><code>${esc(x.rule)}</code></div>`).join('')}
+    </details></td>
+  </tr>`).join('');
+}
+
+function setData(j) {
+  state.data = j.data;
+  $('#status').textContent = j.data
+    ? `v${j.version} · última varredura ${new Date(j.data.finishedAt).toLocaleString('pt-BR')}${j.scanning ? ' · varrendo…' : ''}`
+    : `v${j.version} · primeira varredura em andamento…`;
+  render();
+}
+
+async function load() {
+  if (!Object.keys(BRANDS).length) BRANDS = await fetch('providers.json').then((r) => r.json()).catch(() => ({}));
+  const r = await fetch('api/data', { cache: 'no-store' }).catch((e) => ({ ok: false, status: e.message }));
+  if (!r.ok) {
+    $('#status').textContent = `falha ao carregar dados (${r.status}) — tentando de novo…`;
+    return setTimeout(load, 3000);
+  }
+  const j = await r.json();
+  setData(j);
+  if (!j.data) setTimeout(load, 3000);
+}
+
+$('#refresh').onclick = async () => {
+  $('#refresh').disabled = true;
+  $('#status').textContent = 'varrendo instâncias…';
+  try { setData(await (await fetch('api/refresh', { method: 'POST' })).json()); } finally { $('#refresh').disabled = false; }
+};
+$('#provChips').onclick = (e) => {
+  const chip = e.target.closest('[data-prov]');
+  if (!chip) return;
+  $('#fProv').value = $('#fProv').value === chip.dataset.prov ? '' : chip.dataset.prov;
+  render();
+};
+for (const id of ['#q', '#fInst', '#fCert', '#fProv', '#fPoint']) $(id).addEventListener('input', render);
+document.querySelectorAll('th[data-k]').forEach((th) => th.onclick = () => {
+  state.sort = { k: th.dataset.k, dir: state.sort.k === th.dataset.k ? -state.sort.dir : 1 };
+  render();
+});
+load();
+</script>
+</body>
+</html>

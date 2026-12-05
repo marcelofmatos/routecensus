@@ -1,0 +1,65 @@
+const VERSION = process.env.APP_VERSION || 'dev';
+console.log(`routecensus ${VERSION} iniciando`);
+
+const { createServer } = await import('node:http');
+const { readFile } = await import('node:fs/promises');
+const { parseInstances } = await import('./traefik.js');
+const { createDns } = await import('./dns.js');
+const { scan } = await import('./scan.js');
+
+const PORT = Number(process.env.PORT || 3000);
+const REFRESH_MINUTES = Number(process.env.REFRESH_MINUTES || 30);
+const instances = parseInstances(process.env);
+const dnsServers = (process.env.DNS_SERVERS || '1.1.1.1,8.8.8.8').split(',').map((s) => s.trim()).filter(Boolean);
+
+console.log(`instâncias: ${instances.map((i) => `${i.name}=${i.url}${i.user ? '' : ' (sem credencial)'}`).join(', ') || 'nenhuma'}`);
+
+let data = null;
+let running = null;
+
+function refresh() {
+  running ??= scan(instances, createDns({ servers: dnsServers }))
+    .then((d) => {
+      data = d;
+      console.log(`varredura ok: ${d.rows.length} endereços (${d.instances.map((i) => `${i.name}:${i.ok ? i.hosts : 'ERRO ' + i.error}`).join(', ')})`);
+    })
+    .catch((e) => console.error('varredura falhou:', e))
+    .finally(() => (running = null));
+  return running;
+}
+
+const indexHtml = await readFile(new URL('../public/index.html', import.meta.url));
+// gerado no build da imagem (npm run icons); fora dela, sem ícones
+const providersJson = await readFile(new URL('../public/providers.json', import.meta.url)).catch(() => '{}');
+const faviconSvg = await readFile(new URL('../public/favicon.svg', import.meta.url));
+
+function json(res, code, body) {
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, 'http://x');
+  if (req.method === 'GET' && pathname === '/') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+    return res.end(indexHtml);
+  }
+  if (req.method === 'GET' && pathname === '/providers.json') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache' });
+    return res.end(providersJson);
+  }
+  if (req.method === 'GET' && (pathname === '/favicon.svg' || pathname === '/favicon.ico')) {
+    res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'max-age=86400' });
+    return res.end(faviconSvg);
+  }
+  if (req.method === 'GET' && pathname === '/api/data') return json(res, 200, { version: VERSION, scanning: Boolean(running), data });
+  if (req.method === 'POST' && pathname === '/api/refresh') {
+    await refresh();
+    return json(res, 200, { version: VERSION, scanning: false, data });
+  }
+  if (pathname === '/healthz') return json(res, 200, { ok: true, version: VERSION });
+  json(res, 404, { error: 'not found' });
+}).listen(PORT, () => console.log(`ouvindo em :${PORT}`));
+
+refresh();
+if (REFRESH_MINUTES > 0) setInterval(refresh, REFRESH_MINUTES * 60_000);
