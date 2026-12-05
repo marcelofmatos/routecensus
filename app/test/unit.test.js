@@ -61,6 +61,8 @@ test('provedor DNS pelos nameservers', () => {
   assert.equal(providerFromNameservers(['ns13.domaincontrol.com']), 'GoDaddy');
   assert.equal(providerFromNameservers(['dns11.ovh.net', 'ns11.ovh.net']), 'OVH');
   assert.equal(providerFromNameservers(['ns1.dreamhost.com', 'ns2.dreamhost.com']), 'DreamHost');
+  assert.equal(providerFromNameservers(['ns1.vercel-dns.com', 'ns2.vercel-dns.com']), 'Vercel');
+  assert.equal(providerFromNameservers(['ns1.vercel-dns-3.com', 'ns2.vercel-dns-3.com']), 'Vercel');
   assert.equal(providerFromNameservers(['ns1.the.net']), 'the.net'); // não confunde com he.net
   assert.equal(providerFromNameservers(['ns1.empresa.com.br', 'ns2.empresa.com.br']), 'empresa.com.br');
   assert.equal(providerFromNameservers([]), '');

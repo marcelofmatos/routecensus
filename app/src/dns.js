@@ -25,6 +25,7 @@ const PROVIDERS = [
   ['ultradns.', 'UltraDNS'],
   ['akam.net', 'Akamai'],
   ['vercel-dns.com', 'Vercel'],
+  ['vercel-dns-', 'Vercel'], // vercel-dns-3.com e afins
   ['netlify.com', 'Netlify'],
   ['name-services.com', 'eNom'],
   ['hostgator.com', 'HostGator'],
