@@ -4,7 +4,7 @@ import { hostsFromV1Rule, hostsFromV2Rule, routersFromV1Providers, routersFromV2
 import { providerFromNameservers, isCloudflareIp } from '../src/dns.js';
 import { classifyCert } from '../src/certs.js';
 import { parseInstances } from '../src/traefik.js';
-import { groupByHost, instanceIps, instanceState } from '../src/scan.js';
+import { groupByHost, instanceIps, instanceState, instanceTarget } from '../src/scan.js';
 
 test('v1: Host com vários domínios e path', () => {
   assert.deepEqual(hostsFromV1Rule('Host:a.example.com,pac.interop.com.br;PathPrefixStrip:/grafana'), ['a.example.com', 'pac.interop.com.br']);
@@ -96,9 +96,28 @@ test('parseInstances com credencial padrão e por instância', () => {
     TRAEFIK_USER: 'admin', TRAEFIK_PASSWORD: 'p', TRAEFIK_C14_USER: 'other', TRAEFIK_C14_PASSWORD: 'q',
   });
   assert.deepEqual(list, [
-    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p' },
-    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q' },
+    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p', publicIps: [] },
+    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q', publicIps: [] },
   ]);
+});
+
+test('parseInstances lê IP público por instância (TRAEFIK_<NOME>_PUBLIC_IP)', () => {
+  const [inst] = parseInstances({ TRAEFIK_INSTANCES: 'c14=http://balancer_traefik:8080', TRAEFIK_C14_PUBLIC_IP: ' 1.2.3.4, 1.2.3.5 ' });
+  assert.deepEqual(inst.publicIps, ['1.2.3.4', '1.2.3.5']);
+});
+
+test('alvo da instância sem IP público: IP do DNS e TLS nesse IP', async () => {
+  const dns = { addresses: async () => ({ a: ['9.9.9.9'] }) };
+  assert.deepEqual(await instanceTarget({ url: 'https://balancer.example.com', publicIps: [] }, dns), { ip: ['9.9.9.9'], tlsHost: '9.9.9.9' });
+  assert.deepEqual(await instanceTarget({ url: 'https://none.example.com', publicIps: [] }, { addresses: async () => ({ a: [] }) }), { ip: [], tlsHost: '' });
+});
+
+test('alvo da instância com IP público: compara pelo IP público e testa TLS pelo endereço interno', async () => {
+  const dns = { addresses: async () => { throw new Error('não deve consultar o DNS'); } };
+  assert.deepEqual(
+    await instanceTarget({ url: 'http://balancer_traefik:8080', publicIps: ['1.2.3.4'] }, dns),
+    { ip: ['1.2.3.4'], tlsHost: 'balancer_traefik' },
+  );
 });
 
 test('detecta IP do proxy Cloudflare', () => {

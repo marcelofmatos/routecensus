@@ -2,6 +2,8 @@ import { routersFromV1Providers, routersFromV2 } from './rules.js';
 
 // TRAEFIK_INSTANCES="prod=https://traefik.example.com,edge=https://traefik.edge.example.com"
 // Credenciais: TRAEFIK_<NOME>_USER / TRAEFIK_<NOME>_PASSWORD, com fallback em TRAEFIK_USER / TRAEFIK_PASSWORD.
+// TRAEFIK_<NOME>_PUBLIC_IP: IP(s) público(s) da instância quando a URL é um endereço interno
+// (ex.: balancer_traefik:8080 dentro do próprio cluster, onde o IP público não responde).
 export function parseInstances(env) {
   return (env.TRAEFIK_INSTANCES || '')
     .split(',')
@@ -17,6 +19,7 @@ export function parseInstances(env) {
         url,
         user: env[`TRAEFIK_${key}_USER`] ?? env.TRAEFIK_USER ?? '',
         password: env[`TRAEFIK_${key}_PASSWORD`] ?? env.TRAEFIK_PASSWORD ?? '',
+        publicIps: (env[`TRAEFIK_${key}_PUBLIC_IP`] || '').split(',').map((ip) => ip.trim()).filter(Boolean),
       };
     });
 }

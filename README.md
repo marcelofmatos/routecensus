@@ -77,10 +77,26 @@ inclusive certificados inválidos; nenhum dado é enviado nessa conexão e a val
 | `TRAEFIK_INSTANCES` | `nome=url_base,...` (URL do dashboard/API, sem `/dashboard`) |
 | `TRAEFIK_USER` / `TRAEFIK_PASSWORD` | Basic Auth padrão |
 | `TRAEFIK_<NOME>_USER` / `TRAEFIK_<NOME>_PASSWORD` | sobrescreve por instância (ex.: `TRAEFIK_EDGE_USER`) |
+| `TRAEFIK_<NOME>_PUBLIC_IP` | opcional: IP(s) público(s) da instância, separados por vírgula. Use quando a URL é interna (ver abaixo) |
 | `DNS_SERVERS` | resolvers para NS/A/CNAME (default `1.1.1.1,8.8.8.8`) |
 | `REFRESH_MINUTES` | revarredura automática (default 30, `0` = só manual) |
 | `CERT_WARN_DAYS` | limiar de "expirando" (default 15) |
 | `IMAGE_TAG` | versão da imagem usada pelo compose |
+
+### Instância no mesmo cluster (URL interna)
+
+Se o routecensus roda no mesmo cluster de uma das instâncias, o IP público dela costuma não responder
+de dentro (falta de *hairpin NAT*). Nesse caso aponte a instância para o endereço interno da API e informe
+o IP público à parte:
+
+```env
+TRAEFIK_INSTANCES=...,edge=http://balancer_traefik:8080
+TRAEFIK_EDGE_PUBLIC_IP=203.0.113.10
+```
+
+O IP público é o que aparece no card e o que se compara com o DNS de cada endereço ("esta instância").
+O teste de certificado conecta no host da URL (`balancer_traefik:443`), com SNI = endereço.
+Em Swarm, a variável precisa constar no `environment:` do serviço.
 
 ## Provedores DNS e ícones
 

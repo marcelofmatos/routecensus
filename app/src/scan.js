@@ -7,6 +7,15 @@ export async function instanceIps(url, dns) {
   return isIP(host) ? [host] : (await dns.addresses(host)).a;
 }
 
+// ip: IPs públicos da instância (comparados com o DNS de cada endereço).
+// tlsHost: onde o teste de certificado conecta — o próprio IP, ou o endereço da URL quando o IP
+// público foi informado (TRAEFIK_<NOME>_PUBLIC_IP) porque não é alcançável de onde o app roda.
+export async function instanceTarget(inst, dns) {
+  if (inst.publicIps?.length) return { ip: inst.publicIps, tlsHost: new URL(inst.url).hostname.replace(/^\[|\]$/g, '') };
+  const ip = await instanceIps(inst.url, dns);
+  return { ip, tlsHost: ip[0] || '' };
+}
+
 async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
   let next = 0;
@@ -48,31 +57,31 @@ export async function scan(instances, dns, { concurrency = 16 } = {}) {
   const startedAt = new Date().toISOString();
   const instanceResults = await Promise.all(
     instances.map(async (inst) => {
-      const ip = await instanceIps(inst.url, dns);
+      const { ip, tlsHost } = await instanceTarget(inst, dns);
       try {
         const { version, routers } = await fetchRouters(inst);
-        return { name: inst.name, url: inst.url, ip, version, ok: true, state: instanceState(null), routers: routers.length, hosts: groupByHost(inst.name, routers) };
+        return { name: inst.name, url: inst.url, ip, tlsHost, version, ok: true, state: instanceState(null), routers: routers.length, hosts: groupByHost(inst.name, routers) };
       } catch (e) {
-        return { name: inst.name, url: inst.url, ip, ok: false, state: instanceState(e), error: e.message, routers: 0, hosts: [] };
+        return { name: inst.name, url: inst.url, ip, tlsHost, ok: false, state: instanceState(e), error: e.message, routers: 0, hosts: [] };
       }
     }),
   );
 
-  const entries = instanceResults.flatMap((i) => i.hosts.map((h) => ({ ...h, instanceIp: i.ip })));
+  const entries = instanceResults.flatMap((i) => i.hosts.map((h) => ({ ...h, instanceIp: i.ip, tlsHost: i.tlsHost })));
   const rows = await mapLimit(entries, concurrency, async (e) => {
     const d = await dns.lookup(e.host);
     const pointsHere = d.a.some((ip) => e.instanceIp.includes(ip));
-    const cert = e.instanceIp.length
-      ? await checkCert(e.host, { connectTo: e.instanceIp[0] })
+    const cert = e.tlsHost
+      ? await checkCert(e.host, { connectTo: e.tlsHost })
       : { status: 'erro', detail: 'IP da instância não resolvido' };
-    const { instanceIp, ...rest } = e;
+    const { instanceIp, tlsHost, ...rest } = e;
     return { ...rest, dns: d, pointsHere, cert };
   });
 
   return {
     startedAt,
     finishedAt: new Date().toISOString(),
-    instances: instanceResults.map(({ hosts, ...i }) => ({ ...i, hosts: hosts.length })),
+    instances: instanceResults.map(({ hosts, tlsHost, ...i }) => ({ ...i, hosts: hosts.length })),
     rows,
   };
 }
