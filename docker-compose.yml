@@ -20,6 +20,9 @@ services:
       - traefik.docker.network=web
       # o nome do service do Traefik é GLOBAL no provider docker -> sempre <projeto>-<service>
       - traefik.http.services.routecensus-app.loadbalancer.server.port=3000
+      # o app não tem autenticação própria: fora de rede confiável, proteja no proxy (ver README › Segurança)
+      # - traefik.http.middlewares.routecensus-auth.basicauth.users=${ROUTECENSUS_BASICAUTH}
+      # - traefik.http.routers.<seu-router>.middlewares=routecensus-auth
 
 networks:
   web:

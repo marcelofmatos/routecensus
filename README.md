@@ -41,6 +41,16 @@ docker run -d --env-file .env -p 3000:3000 ghcr.io/marcelofmatos/routecensus:lat
 
 As instâncias monitoradas precisam ter a **API** habilitada (`api.dashboard`/`--api`), normalmente atrás de Basic Auth.
 
+## Segurança
+
+O routecensus **não tem autenticação própria**. A interface expõe o inventário de domínios, regras e services das
+instâncias (nunca as credenciais, que ficam só no `.env` do servidor). Fora de uma rede confiável, publique-o atrás
+de autenticação no proxy — `basicAuth` ou `forwardAuth` (Authelia, oauth2-proxy…) do Traefik; há um exemplo
+comentado no `docker-compose.yml`. Chamadas simultâneas a `POST /api/refresh` reaproveitam a mesma varredura.
+
+A verificação de certificado conecta com `rejectUnauthorized: false` **de propósito**: o objetivo é inspecionar
+inclusive certificados inválidos; nenhum dado é enviado nessa conexão e a validade é avaliada pelo próprio app.
+
 ## Configuração (`.env`)
 
 | Variável | Uso |

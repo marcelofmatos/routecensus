@@ -39,7 +39,8 @@ function json(res, code, body) {
 }
 
 createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://x');
+  // sem `new URL`: ele lança em paths como "//" e derrubaria o processo
+  const pathname = req.url.split('?')[0];
   if (req.method === 'GET' && pathname === '/') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
     return res.end(indexHtml);
