@@ -83,6 +83,7 @@ inclusive certificados inválidos; nenhum dado é enviado nessa conexão e a val
 | `TRAEFIK_<NOME>_PUBLIC_URL` | opcional: endereço público da instância, exibido no card, quando a URL é interna (ver abaixo). O IP público sai do DNS dele |
 | `TRAEFIK_<NOME>_PUBLIC_IP` | opcional: IP(s) público(s) explícitos, separados por vírgula (têm precedência sobre o DNS da URL pública) |
 | `TRAEFIK_<NOME>_INSECURE` | opcional: `true` aceita certificado inválido/autoassinado **na API dessa instância** (ex.: painel `*.internal` com o `TRAEFIK DEFAULT CERT`). As demais continuam verificando o TLS |
+| `TRAEFIK_<NOME>_TLS_HOST` | opcional: host/IP onde o **teste de certificado** dessa instância conecta (porta 443, SNI = endereço). Precedência sobre o padrão; não muda a API nem o IP comparado com o DNS (ver abaixo) |
 | `DNS_SERVERS` | resolvers para NS/A/CNAME (default `1.1.1.1,8.8.8.8`) |
 | `REFRESH_MINUTES` | revarredura automática (default 30, `0` = só manual) |
 | `CERT_WARN_DAYS` | limiar de "expirando" (default 15) |
@@ -105,6 +106,17 @@ O card mostra (e linka) o endereço público. O IP público — do DNS da URL p�
 `_PUBLIC_IP` — aparece no card e é comparado com o DNS de cada endereço ("esta instância").
 O teste de certificado conecta no host da URL interna (`balancer_traefik:443`), com SNI = endereço.
 Em Swarm, a variável precisa constar no `environment:` do serviço.
+
+### Instância vizinha atrás do mesmo roteador (`_TLS_HOST`)
+
+Se o routecensus roda numa rede que compartilha o roteador com outra instância, o IP público dela, visto de
+dentro, pode cair no próprio roteador (*hairpin NAT*): a API até responde, mas o teste de certificado recebe o
+certificado do roteador e todos os endereços aparecem como `invalido`. Aponte só o teste para um endereço
+alcançável direto (ex.: IP interno do nó onde o Traefik publica a 443):
+
+```env
+TRAEFIK_EDGE_TLS_HOST=10.0.0.19
+```
 
 ## Provedores DNS e ícones
 

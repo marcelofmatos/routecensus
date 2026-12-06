@@ -98,8 +98,8 @@ test('parseInstances com credencial padrão e por instância', () => {
     TRAEFIK_USER: 'admin', TRAEFIK_PASSWORD: 'p', TRAEFIK_C14_USER: 'other', TRAEFIK_C14_PASSWORD: 'q',
   });
   assert.deepEqual(list, [
-    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p', publicIps: [], publicUrl: '', insecure: false },
-    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q', publicIps: [], publicUrl: '', insecure: false },
+    { name: 'c11', url: 'https://b.c11.example.com', user: 'admin', password: 'p', publicIps: [], publicUrl: '', insecure: false, tlsHost: '' },
+    { name: 'c14', url: 'https://t.c14.example.com', user: 'other', password: 'q', publicIps: [], publicUrl: '', insecure: false, tlsHost: '' },
   ]);
 });
 
@@ -172,4 +172,21 @@ test('estado da instância: online, sem acesso (erro HTTP) ou offline (sem respo
   assert.equal(instanceState(Object.assign(new Error('/api/version -> HTTP 401'), { status: 401 })), 'sem-acesso');
   assert.equal(instanceState(new TypeError('fetch failed')), 'offline');
   assert.equal(instanceState(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 'offline');
+});
+
+test('parseInstances lê o alvo do teste de certificado (TRAEFIK_<NOME>_TLS_HOST)', () => {
+  const [inst] = parseInstances({ TRAEFIK_INSTANCES: 'c15=https://t.c15.example.com', TRAEFIK_C15_TLS_HOST: ' 10.0.0.19 ' });
+  assert.equal(inst.tlsHost, '10.0.0.19');
+});
+
+test('TLS_HOST define onde o certificado é testado, sem mudar o IP comparado com o DNS', async () => {
+  const dns = { addresses: async () => ({ a: ['9.9.9.9'] }) };
+  assert.deepEqual(
+    await instanceTarget({ url: 'https://t.c15.example.com', publicIps: [], tlsHost: '10.0.0.19' }, dns),
+    { ip: ['9.9.9.9'], tlsHost: '10.0.0.19' },
+  );
+  assert.deepEqual(
+    await instanceTarget({ url: 'http://balancer_traefik:8080', publicIps: ['1.2.3.4'], tlsHost: '10.0.0.19' }, dns),
+    { ip: ['1.2.3.4'], tlsHost: '10.0.0.19' },
+  );
 });

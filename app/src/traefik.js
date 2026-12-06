@@ -8,6 +8,8 @@ import { routersFromV1Providers, routersFromV2 } from './rules.js';
 //   TRAEFIK_<NOME>_PUBLIC_IP: IP(s) público(s) explícitos (têm precedência sobre o DNS da URL pública).
 // TRAEFIK_<NOME>_INSECURE=true: aceita certificado inválido na API daquela instância (ex.: painel
 //   *.internal com o TRAEFIK DEFAULT CERT). As demais continuam verificando o TLS.
+// TRAEFIK_<NOME>_TLS_HOST: host/IP onde o teste de certificado conecta (ex.: IP interno quando o público,
+//   visto daqui, cai em outro equipamento por hairpin NAT). Não muda a API nem o IP comparado com o DNS.
 export function parseInstances(env) {
   return (env.TRAEFIK_INSTANCES || '')
     .split(',')
@@ -26,6 +28,7 @@ export function parseInstances(env) {
         publicIps: (env[`TRAEFIK_${key}_PUBLIC_IP`] || '').split(',').map((ip) => ip.trim()).filter(Boolean),
         publicUrl: (env[`TRAEFIK_${key}_PUBLIC_URL`] || '').trim().replace(/\/+$/, ''),
         insecure: /^(true|1|yes)$/i.test((env[`TRAEFIK_${key}_INSECURE`] || '').trim()),
+        tlsHost: (env[`TRAEFIK_${key}_TLS_HOST`] || '').trim(),
       };
     });
 }

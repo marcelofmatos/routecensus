@@ -10,13 +10,14 @@ export async function instanceIps(url, dns) {
 // ip: IPs públicos da instância (comparados com o DNS de cada endereço).
 // tlsHost: onde o teste de certificado conecta — o próprio IP, ou o host da URL interna quando a
 // instância tem IP/URL pública (TRAEFIK_<NOME>_PUBLIC_IP/_URL), porque o público não é alcançável daqui.
+// TRAEFIK_<NOME>_TLS_HOST (inst.tlsHost) tem precedência sobre os dois casos.
 export async function instanceTarget(inst, dns) {
   if (inst.publicIps?.length || inst.publicUrl) {
     const ip = inst.publicIps?.length ? inst.publicIps : await instanceIps(inst.publicUrl, dns);
-    return { ip, tlsHost: new URL(inst.url).hostname.replace(/^\[|\]$/g, '') };
+    return { ip, tlsHost: inst.tlsHost || new URL(inst.url).hostname.replace(/^\[|\]$/g, '') };
   }
   const ip = await instanceIps(inst.url, dns);
-  return { ip, tlsHost: ip[0] || '' };
+  return { ip, tlsHost: inst.tlsHost || ip[0] || '' };
 }
 
 async function mapLimit(items, limit, fn) {

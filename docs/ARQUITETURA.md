@@ -67,6 +67,10 @@ Quando a instância é acessada por uma URL interna (mesmo cluster, sem *hairpin
 informa o endereço público (exibido no card; o IP público sai do DNS dele) e `TRAEFIK_<NOME>_PUBLIC_IP` pode fixar
 o IP. O IP público é usado na comparação com o DNS, e o handshake vai ao host da URL interna.
 
+`TRAEFIK_<NOME>_TLS_HOST` sobrescreve o destino do handshake (nos dois casos acima), para quando o IP público
+da instância, visto de onde o routecensus roda, cai em outro equipamento (*hairpin NAT* no roteador
+compartilhado). A API e a comparação com o DNS não mudam.
+
 A chamada à API valida o certificado da instância. `TRAEFIK_<NOME>_INSECURE=true` desliga essa validação só
 para aquela instância (painel interno com o `TRAEFIK DEFAULT CERT`), usando `node:https` com
 `rejectUnauthorized: false` no lugar do `fetch`.
